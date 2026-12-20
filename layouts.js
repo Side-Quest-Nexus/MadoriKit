@@ -24,7 +24,7 @@
     if(book?.format!==1 || !Array.isArray(book.layouts) || !Number.isInteger(book.active) || !book.layouts[book.active] ||
        !book.layouts.every(l=>label(l.name) && typeof l.parent==='string' && valid(l.data) &&
         [l.undo,l.redo].every(a=>Array.isArray(a)&&a.every(valid)) &&
-        Array.isArray(l.versions)&&l.versions.every(v=>label(v.name)&&valid(v.data)))) throw Error('Choose a House Explorer layout backup.');
+        Array.isArray(l.versions)&&l.versions.every(v=>label(v.name)&&valid(v.data)))) throw Error('Choose a MadoriKit layout backup.');
     return book;
   }
   function open(report) {

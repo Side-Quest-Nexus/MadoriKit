@@ -234,7 +234,7 @@
       link.href=URL.createObjectURL(new Blob([JSON.stringify(book)],{type:'application/json'}));
       link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
     }
-    click('backup',()=>download(store.book,'House-layouts.json'));
+    click('backup',()=>download(store.book,'MadoriKit-layouts.json'));
     click('export-one',()=>download(store.exportCurrent(),store.current().name+'.json'));
     click('import',()=>$('file').click());
     $('file').onchange=async()=>{
@@ -242,7 +242,7 @@
       if(!file) return;
       try {
         store.importAll(await file.text());$('library').close();refresh();note('Layouts added as copies');
-      } catch {alert('Could not open this backup. Choose an exported House Explorer JSON file.');}
+      } catch {alert('Could not open this backup. Choose an exported MadoriKit JSON file.');}
       $('file').value='';
     };
 

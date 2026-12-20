@@ -3,7 +3,7 @@ private/
 dist/
 .env*
 *.zip
-House-Explorer.html
+MadoriKit.html
 *.pem
 *.log
 .DS_Store

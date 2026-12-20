@@ -58,7 +58,7 @@ if(require.main===module){
   if(!Number.isInteger(port)||port<1||port>65535) throw Error('Invalid PORT');
   handler(process.env,build(process.env.HOUSE_DIR||undefined)).then(serve=>{
     createServer((req,res)=>serve(req,res).catch(()=>{res.statusCode=500;res.end();}))
-      .listen(port,'127.0.0.1',()=>console.log('House Explorer ready on loopback port',port));
+      .listen(port,'127.0.0.1',()=>console.log('MadoriKit ready on loopback port',port));
   });
 }
 module.exports=handler;

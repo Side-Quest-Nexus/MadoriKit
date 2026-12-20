@@ -1,5 +1,5 @@
 {
-  "name":"house-explorer",
+  "name":"madorikit",
   "private":true,
   "engines":{"node":">=22.13"},
   "scripts":{"start":"node server.cjs","test":"node --test test.cjs"},
