@@ -4,7 +4,7 @@ Walk through a two-level WebGL model, move and rotate furniture, check clearance
 
 ## Hosted tool with verified email access
 
-The Node service serves one trusted house per hostname. It validates a [Cloudflare Access application token](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/) on every request. The public repository contains the sample studio only.
+The Node service serves a demo or a private family workspace per hostname. It validates a [Cloudflare Access application token](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/) on every request. The public repository contains the sample studio only.
 
 1. Use Node 22.13 or newer. Run `npm ci` and `npm test`.
 2. Set up a Cloudflare Access self-hosted application for the entire hostname. Enable [one-time PIN login](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/). Use the [all valid emails policy](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/#include-all-valid-emails) with **Allow → Include → Login Methods → One-time PIN**. Use only this policy for the tool. The server trusts Access to verify email ownership. Copy the application audience tag and team short name.
@@ -28,9 +28,25 @@ Supply a trusted directory containing index.html, plan.js and scene.js along wit
 
 ### Storage and imports
 
-Layouts are saved in browser storage per sign-in identity and origin. Use Export all and Import JSON to move them from an offline copy or another device. There is no server database. Sign-out does not erase local data. Use separate browser profiles on shared machines.
+By default layouts are saved in browser storage per sign-in identity and origin. Use Export all and Import JSON to move them from an offline copy or another device. Family mode adds a shared SQLite database. Sign-out does not erase local data. Use separate browser profiles on shared machines.
 
 The HTML reader accepts selected public retailers and checks redirects. Some stores still require a saved page or pasted specs.
+
+### Shared family workspace
+
+Use separate verified sign-ins and set HOUSE_EMAILS to the family members. On a private instance, add the following settings to the protected environment file. Keep the SQLite database on persistent storage and back it up. Use a separate private instance and audience for each family.
+
+```dotenv
+FAMILY_DB=/var/lib/madorikit/family.sqlite
+FAMILY_ID=household
+FAMILY_NAME="Our family"
+HOUSE_ID=home
+HOUSE_NAME="Main house"
+```
+
+Each member can edit all layouts for all houses in the workspace. Add more trusted packs with EXTRA_HOUSES, a JSON array of objects with id, name and dir. House IDs use lowercase letters, numbers and hyphens. Keep family and house IDs stable across deployments. Access to paid tools remains per email.
+
+Open **Family layouts** to switch, fork, restore or import. Selecting a layout is personal to this browser. Changes to layouts, history and product links are shared. Wait for the family save confirmation before leaving. The update notice checks for changes every 15 seconds and on window focus. Load updates to refresh. Concurrent edits of the same layout become separate copies. Each house accepts up to 6 million characters of layout data including history. Export a backup if a save fails. Offline copies stay private until you import their JSON.
 
 ### Reviewing AI access
 

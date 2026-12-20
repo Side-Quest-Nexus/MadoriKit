@@ -77,3 +77,45 @@ test('signed requests and session isolation',async t=>{
   assert.equal((await request(owner,'/product')).status,403);
   assert.equal((await request(guest)).body,'secret');
 });
+
+test('family shares houses and revisions, protects other households and preserves concurrent edits',async t=>{
+  const {generateKeyPair,SignJWT}=await import('jose');
+  const {publicKey,privateKey}=await generateKeyPair('RS256');
+  const {merge}=require('./layouts.js');
+  const config={...env,HOUSE_DIR:__dirname,HOUSE_EMAILS:'a@example.org,b@example.org',
+    FAMILY_ID:'family-test',FAMILY_DB:':memory:',HOUSE_ID:'one',EXTRA_HOUSES:JSON.stringify([{dir:__dirname,name:'Second',id:'two'}])};
+  const serve=await handler(config,build(),publicKey);
+  async function send(name,url='/',body){
+    const jwt=await new SignJWT({sub:name,email:name+'@example.org',type:'app',iss:'https://test.cloudflareaccess.com',aud:'home'})
+      .setProtectedHeader({alg:'RS256'}).setExpirationTime('1m').sign(privateKey);
+    const req=Readable.from(body?[JSON.stringify(body)]:[]);
+    Object.assign(req,{method:body?'POST':'GET',url,headers:{host:'home.example',origin:env.SITE_ORIGIN,
+      'cf-access-jwt-assertion':jwt,'content-type':'application/json'}});
+    const res={status:200,setHeader(){},writeHead(n){this.status=n;return this},end(data){this.data=data}};
+    await serve(req,res);
+    return res;
+  }
+  const session=r=>JSON.parse(r.data.match(/window.explorerSession=(.*?)<\/script>/)[1]).family;
+  const start=session(await send('a'));
+  assert.equal(start.homes.length,2);
+  const first=structuredClone(start.book),second=structuredClone(start.book);
+  first.layouts[0].name='Sofa </script><script>alert(1)';
+  second.layouts[0].name='Reading chair';
+  assert.equal((await send('c','/family',{book:first,revision:0})).status,403);
+  assert.equal((await send('c','/family')).status,403);
+  assert.equal((await send('a','/family',{book:first,revision:0})).status,200);
+  const shared=session(await send('b'));
+  assert.deepEqual(shared.book,first);
+  const stale=await send('b','/family',{book:second,revision:0});
+  assert.equal(stale.status,409);
+  const merged=merge(start.book,second,JSON.parse(stale.data).book);
+  assert.equal(merged.forked,true);
+  assert.equal(merged.book.layouts.length,2);
+  assert.equal(merged.book.active,1);
+  assert.equal((await send('b','/family',{book:merged.book,revision:1})).status,200);
+  assert.equal(session(await send('a')).book.layouts.length,2);
+  assert.equal(session(await send('b','/?house=two')).revision,0);
+  assert.equal((await send('a','/family?house=three')).status,404);
+  assert.equal((await send('b','/family',{book:{},revision:2})).status,400);
+  assert.equal((await send('a','/vision',{})).status,403);
+});

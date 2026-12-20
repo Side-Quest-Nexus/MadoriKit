@@ -15,7 +15,8 @@ async function handler(env,html,testKeys){
   if(env.HOUSE_DIR && !guests.size) throw Error('Private packs require HOUSE_EMAILS');
   const approvals=env.AI_DB ? require('./approvals.cjs')(env.AI_DB) : null;
   const host=new URL(origin).host;
-  const page=html.replace('</div>\n  </header>',()=>'<a class="button quiet" href="/cdn-cgi/access/logout">Sign out</a></div>\n  </header>');
+  const family=env.FAMILY_DB?require('./family.cjs')(env,html,build):null;
+  const page=source=>source.replace('</div>\n  </header>',()=>'<a class="button quiet" href="/cdn-cgi/access/logout">Sign out</a></div>\n  </header>');
   return async(req,res)=>{
     res.setHeader('Cache-Control','private, no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -35,12 +36,18 @@ async function handler(env,html,testKeys){
     if(env.HOUSE_DIR && !guests.has(email)) return deny();
     const ai=approvals ? approvals.status(email) : 'disabled';
     const vision=ai==='approved' && !!env.OPENAI_API_KEY;
-    if(req.method==='GET' && req.url==='/'){
+    const route=req.url.split('?')[0];
+    const home=family?.(req.url);
+    if(family&&!home) return res.writeHead(404).end();
+    if(req.method==='GET' && route==='/'){
       const id=createHash('sha256').update(issuer+'|'+user.sub).digest('hex');
       res.setHeader('Content-Type','text/html; charset=utf-8');
-      return res.end(page.replace('</head>',()=>'<script>window.explorerSession='+JSON.stringify({id,vision,ai})+'</script></head>'));
+      const session=JSON.stringify({id,vision,ai,family:home?.session()}).replaceAll('<','\\u003c');
+      return res.end(page(home?.html||html).replace('</head>',()=>'<script>window.explorerSession='+session+'</script></head>'));
     }
+    if(home&&route==='/family'&&req.method==='GET') return home.sync(req,res);
     if(req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json') return deny();
+    if(home&&route==='/family') return home.sync(req,res);
     if(req.url==='/request-ai' && approvals){
       res.setHeader('Content-Type','application/json');
       return res.end(JSON.stringify({ai:approvals.request(email)}));

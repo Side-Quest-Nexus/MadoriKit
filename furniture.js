@@ -222,5 +222,7 @@
     else next.z+=offset;
     return next;
   }
-  window.plannerFurniture={catalog,make,bounds,parts,compose,barriers,check,gaps,rotated,mount};
+  const api={catalog,make,bounds,parts,compose,barriers,check,gaps,rotated,mount};
+  if(typeof window!=='undefined') window.plannerFurniture=api;
+  if(typeof module!=='undefined') module.exports=api;
 })();

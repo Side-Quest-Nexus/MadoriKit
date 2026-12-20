@@ -199,3 +199,12 @@ body.planning .workspace { height:clamp(525px,calc(100dvh - 292px),860px); }
 #shape-choice input {vertical-align:middle;}
 #product-dialog input.estimate,#editor input.estimate {background:#fff6dc;border-color:#be9750;}
 #product-dialog #vision-note {font-weight:600;}
+.family-bar { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:9px max(26px, calc((100vw - 1420px) / 2)); background:#e7eee6; color:#244a42; font-size:13px; }
+.family-bar select { max-width:100%; font:inherit; }
+.family-bar .button { margin-left:auto; }
+@media(max-width:720px){
+  .family-bar {gap:6px;padding:8px 12px}
+  .family-bar span {display:none}
+  .family-bar .button {padding:5px 7px;font-size:12px}
+  .topbar {height:auto;min-height:62px;flex-wrap:wrap;gap:5px;padding-block:8px}
+}

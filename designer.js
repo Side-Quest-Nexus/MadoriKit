@@ -12,9 +12,29 @@
   const inches=n=>Number.isFinite(n)?Math.round(n*12)+'″':'—';
   function create(api) {
     const board=$('board'), ctx=board.getContext('2d');
+    const family=window.explorerSession?.family;
+    if(family){
+      const nav=document.createElement('nav');
+      nav.className='family-bar';
+      nav.setAttribute('aria-label','Family workspace');
+      nav.append(element('strong',family.name));
+      const homes=document.createElement('select');
+      homes.setAttribute('aria-label','Family houses');
+      for(const h of family.homes) homes.add(new Option(h.name,h.id));
+      homes.value=family.house;
+      homes.onchange=()=>{location.href='/?house='+encodeURIComponent(homes.value);};
+      nav.append(homes,element('span','Layouts shared with your family'));
+      const show=action('Family layouts',()=>{$('design').click();$('history').click();});
+      nav.append(show);
+      document.querySelector('.topbar').after(nav);
+      $('library').querySelector('h2').textContent='Family layouts & history';
+    }
     const store=open(message=>{
       $('saved').textContent=message;
-      $('saved').classList.toggle('warn',!message.startsWith('Saved'));
+      $('saved').classList.toggle('warn',!message.startsWith('Saved')&&!message.startsWith('Saving'));
+    },()=>{
+      if($('library').open) $('library').close();
+      refresh();
     });
     const data=()=>store.current().data;
     const items=()=>data().items;
