@@ -1,0 +1,10 @@
+node_modules/
+private/
+dist/
+.env*
+*.zip
+House-Explorer.html
+*.pem
+*.log
+.DS_Store
+*layouts*.json

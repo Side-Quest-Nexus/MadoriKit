@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5ef">
+  <title>House Explorer · Floor plan</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark" data-icon="house"></span>
+      <div><strong>House Explorer</strong><span>Demo studio</span></div>
+    </div>
+    <div class="sources"><button hidden id="source"></button>
+    </div>
+  </header>
+  <main>
+    <div class="page-title">
+      <div><h1>Explore the house</h1><p>Select a room for a closer look or enter at eye level.</p></div>
+      <div class="view-options">
+        <button id="as-listed" class="button quiet" type="button" aria-pressed="true" aria-describedby="listing-note"><span data-icon="furniture"></span> Sample furniture</button>
+        <div class="segmented" role="group" aria-label="Camera view">
+          <button id="overview" type="button" aria-pressed="true"><span data-icon="cube"></span> Cutaway</button>
+          <button id="design" aria-pressed="false"><span data-icon="plan"></span> Design</button>
+          <button id="walk" type="button" aria-pressed="false"><span data-icon="walk"></span> Walkthrough</button>
+        </div>
+      </div>
+    </div>
+    <div id="layout-bar" hidden>
+      <select id="layouts" aria-label="Active layout"></select>
+      <button class="button" id="fork">Fork</button>
+      <button class="button" id="save-version">Save version</button>
+      <button class="button" id="history">Layouts &amp; history</button>
+      <small id="saved" role="status"></small>
+      <div class="row"><button class="button" id="undo">Undo</button><button class="button" id="redo">Redo</button></div>
+    </div>
+    <div class="workspace">
+      <section class="viewer" aria-label="Interactive 3D floor plan">
+        <canvas id="scene" tabindex="0" aria-label="3D view. Drag to look around. In walkthrough, use W, A, S, D or the arrow keys to move."></canvas>
+        <canvas hidden id="board" tabindex="0" aria-label="Furniture placement. Drag to move, arrow keys to nudge, R to rotate. Right-click or press Shift+F10 for item actions." aria-haspopup="menu"></canvas>
+        <div id="notice" role="status" hidden></div>
+        <div id="labels" class="labels"></div>
+        <div class="level-tag"><span class="level-dot"></span><strong id="level-tag">Main level</strong></div>
+        <div class="tools" role="group" aria-label="Camera controls">
+          <button id="zoom-in" title="Zoom in" aria-label="Zoom in"><span data-icon="plus"></span></button>
+          <button id="zoom-out" title="Zoom out" aria-label="Zoom out"><span data-icon="minus"></span></button>
+          <button id="reset" title="Reset camera" aria-label="Reset camera"><span data-icon="reset"></span></button>
+        </div>
+        <div id="crosshair" class="crosshair" hidden></div>
+        <div id="movement" class="movement" hidden role="group" aria-label="Walk controls">
+          <button data-move="w" aria-label="Move forward">↑</button>
+          <button data-move="a" aria-label="Move left">←</button>
+          <button data-move="s" aria-label="Move backward">↓</button>
+          <button data-move="d" aria-label="Move right">→</button>
+        </div>
+        <button id="stairs" class="button stairs" hidden><span data-icon="stairs"></span><span id="stairs-text"></span></button>
+        <div id="selection" class="selection" hidden>
+          <div><strong id="selected-name"></strong><small id="selected-size"></small></div>
+          <button id="enter" class="button primary">Enter room <span data-icon="arrow"></span></button>
+        </div>
+        <p id="error" class="error" hidden></p>
+      </section>
+      <aside class="rooms" aria-label="Rooms and floors">
+        <div class="aside-head">
+          <h2>Floor plan</h2>
+          <div class="segmented levels" role="group" aria-label="Floor">
+            <button id="main-level" type="button" aria-pressed="true">Main level</button>
+            <button id="lower-level" type="button" aria-pressed="false">Lower level</button>
+          </div>
+        </div>
+        <div id="editor" hidden>
+          <select id="target" aria-label="Focus room"></select>
+          <div class="row"><select id="catalog" aria-label="Furniture catalog"></select><button class="button primary" id="add">+ Add</button></div>
+          <button id="import-product" class="button">Import a product <span data-icon="external"></span></button>
+          <label><input id="snap" type="checkbox" checked> Snap to nearby edges</label>
+          <label hidden><input id="machines" type="checkbox"> Keep existing washer &amp; dryer</label>
+          <hr>
+          <select id="pieces" aria-label="Pieces on this floor"></select>
+          <p id="empty-help">Choose a room and add a piece. Drag it on the plan, then switch to Walkthrough to see how it feels.</p>
+          <div id="inspector" hidden>
+            <div class="row"><input id="piece-name" aria-label="Piece name" maxlength="60"><input type="color" id="finish" aria-label="Finish color"></div>
+            <div class="row" id="dims">
+              <label>Width (in)<input type="number" id="w" min="1" max="300" step="any"></label>
+              <label>Depth (in)<input type="number" id="d" min="1" max="300" step="any"></label>
+              <label>Height (in)<input type="number" id="h" min=".1" max="96" step="any"></label>
+            </div>
+            <div id="mount" hidden>
+              <div class="row shelf-settings">
+                <label>Tiers<input type="number" id="tiers" min="1" max="8" step="1" value="3"></label>
+                <label>Supports<select id="support"><option value="frames">Open frames</option><option value="rails">Back rails</option><option value="floating">Floating</option></select></label>
+                <label>Bottom (in)<input type="number" id="lift" min="0" max="95" step="any" value="46"></label>
+              </div>
+              <p>Bottom is measured from the floor. Drag along a solid wall to reposition.</p>
+            </div>
+            <div class="row"><button class="button" id="rotate">Rotate 90°</button><button class="button" id="duplicate">Duplicate</button><button class="button" id="remove">Delete</button></div>
+            <div class="row"><input id="product" type="url" placeholder="Product URL (optional)" aria-label="Product URL"><a id="visit" target="_blank" rel="noopener noreferrer">Open</a></div>
+            <p id="item-info"></p>
+            <a id="item-photo" target="_blank" rel="noopener noreferrer" hidden>Product photo</a>
+            <p id="gaps"></p>
+          </div>
+        </div>
+        <div class="room-heading"><span>Room</span><span>Dimensions</span></div>
+        <div id="room-list" class="room-list"></div>
+      </aside>
+    </div>
+    <p id="listing-note" class="listing-note" hidden>Fictional two-level studio for layout experiments.</p>
+    <footer><span id="controls-hint">Drag to orbit · Scroll to zoom · Select a room to explore</span><span>Simulated views · Approximate dimensions</span></footer>
+  </main>
+  <div id="piece-menu" role="menu" aria-labelledby="menu-name" hidden>
+    <strong id="menu-name"></strong>
+    <button role="menuitem" data-action="rotate">Rotate right 90° <kbd>R</kbd></button>
+    <button role="menuitem" data-action="left">Rotate left 90° <kbd>⇧ R</kbd></button>
+    <button role="menuitem" data-action="edit">Edit dimensions</button>
+    <button role="menuitem" data-action="duplicate">Duplicate <kbd>D</kbd></button>
+    <button role="menuitem" data-action="remove">Delete <kbd>Del</kbd></button>
+  </div>
+  <dialog id="product-dialog" aria-labelledby="product-title">
+    <header><h2 id="product-title">Import a product</h2><button class="button quiet" id="product-close">Close</button></header>
+    <p id="product-intro"></p>
+    <div class="row"><input id="link-input" type="url" placeholder="https://…" aria-label="Product listing URL" maxlength="3000"><button class="button primary" id="lookup">Read link</button></div>
+    <div id="examples" class="row">Try</div>
+    <details id="vision">
+      <summary>Build a shape from a photo</summary>
+      <p id="vision-guide"></p>
+      <div class="row">
+        <button class="button" id="choose-photo">Choose photo</button>
+        <button class="button" id="use-listing" hidden>Use listing photo</button>
+        <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" id="photo-file" hidden>
+      </div>
+      <div id="photo-source" hidden>
+        <img id="reference" referrerpolicy="no-referrer" alt="Selected product">
+        <div><button class="button primary" id="analyze">Analyze photo</button>
+          <p>Only on click, send the image or public image URL, name and sizes to OpenAI. API charges apply.</p>
+        </div>
+      </div>
+      <p id="vision-note" role="status"></p>
+    </details>
+    <details id="specs">
+      <summary>Paste measurements or load a saved page</summary>
+      <textarea id="listing-text" aria-label="Listing text" placeholder="Bookcase&#10;Width 31½″, depth 11″, height 79½″"></textarea>
+      <div class="row"><button class="button" id="parse">Read text</button><button class="button" id="page-file">Load HTML</button><input hidden type="file" id="page-input" accept=".html,.htm,.txt"></div>
+    </details>
+    <p id="product-status" role="status"></p>
+    <form id="review">
+      <div class="row"><label>Name<input required id="import-name" maxlength="60"></label><label>Model<select id="import-type"></select></label></div>
+      <div class="row">
+        <label>Width (in)<input required type="number" id="import-w" min="1" max="300" step="any"></label>
+        <label>Depth (in)<input required type="number" id="import-d" min="1" max="300" step="any"></label>
+        <label>Height (in)<input required type="number" id="import-h" min=".1" max="96" step="any"></label>
+      </div>
+      <div class="row"><label>Finish<input type="color" id="import-color"></label><label>Material<input id="import-material" maxlength="60"></label><label>Price<input id="import-price" maxlength="30"></label></div>
+      <label id="shape-choice" hidden><input type="checkbox" id="use-shape" checked> Use photo geometry</label>
+      <div id="model-preview" hidden>
+        <canvas id="shape-view" width="460" height="320" aria-label="Approximate 3D product preview"></canvas>
+        <div><strong id="shape-title">Wall shelf</strong><p id="mount-hint"></p><small id="shape-caption">Frame and board sizes are approximate.</small></div>
+      </div>
+      <div id="import-mount" hidden>
+              <div class="row shelf-settings">
+                <label>Tiers<input type="number" id="import-tiers" min="1" max="8" step="1" value="3"></label>
+                <label>Supports<select id="import-support"><option value="frames">Open frames</option><option value="rails">Back rails</option><option value="floating">Floating</option></select></label>
+                <label>Bottom (in)<input type="number" id="import-lift" min="0" max="95" step="any" value="46"></label>
+              </div>
+              <p>Bottom is measured from the floor. Drag along a solid wall to reposition.</p>
+            </div>
+      <label id="replace-row" hidden><input type="checkbox" id="replace-machines"> Remove the existing washer and dryer in this layout</label>
+      <a id="photo" target="_blank" rel="noopener noreferrer" hidden>View product photo</a>
+      <div class="row"><label>Room<select id="destination"></select></label><button class="button primary" id="place">Add to layout</button></div>
+    </form>
+  </dialog>
+  <dialog id="library">
+    <header><h2>Layouts &amp; history</h2><form method="dialog"><button class="button">Close</button></form></header>
+    <p>Changes autosave here. Save a version to keep a milestone, or fork it to explore another idea.</p>
+    <div class="row"><button class="button primary" id="new-layout">New layout</button><button class="button" id="rename">Rename current</button></div>
+    <div id="branches"></div>
+    <hr>
+    <div class="row"><button class="button" id="export-one">Export current</button><button class="button" id="backup">Export all</button><button class="button" id="import">Import JSON</button><input type="file" accept=".json" id="file" hidden></div>
+    <p>Export current shares both floors and product links. Export all includes every layout, version and undo history. Import adds copies.</p>
+  </dialog>
+  <dialog id="naming"><form id="name-form"><h2 id="action"></h2><input id="title-input" required maxlength="70" aria-label="Name">
+    <div class="row"><button type="button" class="button" id="cancel">Cancel</button><button class="button primary">Save</button></div></form></dialog>
+  <dialog id="source-dialog" aria-labelledby="source-title">
+    <header><h2 id="source-title">Source floor plan</h2><form method="dialog"><button class="button quiet" aria-label="Close source plan">Close <span data-icon="close"></span></button></form></header>
+  </dialog>
+  <script src="plan.js" defer></script>
+  <script src="scene.js" defer></script>
+  <script src="photo-model.js" defer></script>
+  <script src="furniture.js" defer></script>
+  <script src="layouts.js" defer></script>
+  <script src="products.js" defer></script>
+  <script src="importer.js" defer></script>
+  <script src="designer.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
