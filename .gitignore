@@ -8,3 +8,6 @@ House-Explorer.html
 *.log
 .DS_Store
 *layouts*.json
+
+*.sqlite*
+*.db*

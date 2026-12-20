@@ -85,9 +85,39 @@
       note.textContent='';
       for(const k of sizes) markEstimate(k,false);
     }
-    $('vision-guide').textContent=visionEnabled?
-      'Choose, paste or drop a photo of one item. A clear three-quarter view works best.':
-      'Photo analysis is disabled. You can still load HTML or paste dimensions.';
+    const guide=$('vision-guide');
+    guide.setAttribute('role','status');
+    const accessMessages={
+      available:'Photo modeling requires approval. Requesting access shares your sign-in email with the site owner.',
+      pending:'AI access requested. Reload after approval. You can still import a link or enter dimensions.',
+      denied:'AI access is restricted for this account. You can still import a link or enter dimensions.',
+      approved:'Your AI access is approved. Photo analysis is currently offline.',
+      disabled:'Photo analysis is disabled. You can still load HTML or paste dimensions.'
+    };
+    const access=window.explorerSession?.ai||'disabled';
+    guide.textContent=visionEnabled?
+      'Choose, paste or drop a photo of one item. A clear three-quarter view works best.':accessMessages[access];
+    if(access==='available'){
+      const request=document.createElement('button');
+      request.type='button';
+      request.className='button primary';
+      request.textContent='Request AI access';
+      guide.after(request);
+      request.onclick=async()=>{
+        request.disabled=true;
+        try{
+          const result=await fetch('/request-ai',{method:'POST',headers:{'Content-Type':'application/json'},
+            body:'{}',redirect:'error',signal:AbortSignal.timeout(10000)});
+          if(!result.ok) throw Error();
+          const {ai}=await result.json();
+          guide.textContent=ai==='approved'?'Access approved. Reload to continue.':accessMessages[ai];
+          request.remove();
+        }catch{
+          guide.textContent='Could not request access. Reload to check your sign-in and try again.';
+          request.disabled=false;
+        }
+      };
+    }
     $('choose-photo').disabled=!visionEnabled;
     $('use-listing').disabled=!visionEnabled;
     $('analyze').disabled=!visionEnabled;
@@ -135,6 +165,7 @@
       if(file?.type.startsWith('image/')) {e.preventDefault();chooseFile(file);}
     };
     const errors={
+      approval:'AI access is unavailable. Reload to check approval.',
       setup:'Photo analysis is unavailable on this site.',
       image:'This image could not be read. Try a screenshot of the product instead.',
       'no-item':'No clear furniture item found. Try a closer crop of a single piece.',

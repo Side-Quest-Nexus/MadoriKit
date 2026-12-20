@@ -30,10 +30,10 @@ async function readPage(input,request=fetch) {
   }
   throw Error('Too many redirects');
 }
-async function api(req,res,vision) {
+async function api(req,res,apiKey) {
   if(req.url==='/vision') {
     res.setHeader('Content-Type','application/json');
-    if(!vision)
+    if(!apiKey)
       return res.writeHead(403).end();
     if(analyzing) return res.writeHead(409).end('{"error":"busy"}');
     analyzing=true;
@@ -44,7 +44,7 @@ async function api(req,res,vision) {
         body+=chunk;
         if(body.length>3550000) throw Error('image');
       }
-      const result=await analyze(JSON.parse(body),process.env.OPENAI_API_KEY);
+      const result=await analyze(JSON.parse(body),apiKey);
       res.end(JSON.stringify(result));
     } catch(e) {
       const error=['image','setup','quota','no-item','model'].includes(e.message)?e.message:'service';

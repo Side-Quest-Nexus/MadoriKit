@@ -11,7 +11,9 @@ async function handler(env,html,testKeys){
      !team || !/^[a-z0-9-]+$/.test(team) || !audience) throw Error('Configure SITE_ORIGIN, ACCESS_TEAM and ACCESS_AUD');
   const issuer='https://'+team+'.cloudflareaccess.com';
   const keys=testKeys||createRemoteJWKSet(new URL(issuer+'/cdn-cgi/access/certs'));
-  const owners=(env.VISION_EMAILS||'').toLowerCase().split(',').map(s=>s.trim());
+  const guests=new Set((env.HOUSE_EMAILS||'').toLowerCase().split(',').map(s=>s.trim()).filter(Boolean));
+  if(env.HOUSE_DIR && !guests.size) throw Error('Private packs require HOUSE_EMAILS');
+  const approvals=env.AI_DB ? require('./approvals.cjs')(env.AI_DB) : null;
   const host=new URL(origin).host;
   const page=html.replace('</div>\n  </header>',()=>'<a class="button quiet" href="/cdn-cgi/access/logout">Sign out</a></div>\n  </header>');
   return async(req,res)=>{
@@ -26,23 +28,37 @@ async function handler(env,html,testKeys){
       const {payload}=await jwtVerify(req.headers['cf-access-jwt-assertion'],keys,{
         issuer,audience,algorithms:['RS256'],requiredClaims:['exp','sub','email']
       });
-      if(typeof payload.email!=='string'||!payload.email||!payload.sub||payload.type!=='app') return deny();
+      if(typeof payload.email!=='string'||!/^[^\s@]+@[^\s@]+$/.test(payload.email)||payload.email_verified===false||!payload.sub||payload.type!=='app') return deny();
       user=payload;
     }catch{return deny();}
-    const vision=!!env.OPENAI_API_KEY && owners.includes(user.email.toLowerCase());
+    const email=user.email.toLowerCase();
+    if(env.HOUSE_DIR && !guests.has(email)) return deny();
+    const ai=approvals ? approvals.status(email) : 'disabled';
+    const vision=ai==='approved' && !!env.OPENAI_API_KEY;
     if(req.method==='GET' && req.url==='/'){
       const id=createHash('sha256').update(issuer+'|'+user.sub).digest('hex');
       res.setHeader('Content-Type','text/html; charset=utf-8');
-      return res.end(page.replace('</head>',()=>'<script>window.explorerSession='+JSON.stringify({id,vision})+'</script></head>'));
+      return res.end(page.replace('</head>',()=>'<script>window.explorerSession='+JSON.stringify({id,vision,ai})+'</script></head>'));
     }
     if(req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json') return deny();
-    return api(req,res,vision);
+    if(req.url==='/request-ai' && approvals){
+      res.setHeader('Content-Type','application/json');
+      return res.end(JSON.stringify({ai:approvals.request(email)}));
+    }
+    // Only the free reader is exempt from approval. New paid routes fail closed.
+    if(req.url!=='/product' && !vision){
+      res.setHeader('Content-Type','application/json');
+      return res.writeHead(403).end(JSON.stringify({error:'approval'}));
+    }
+    return api(req,res,vision ? env.OPENAI_API_KEY : undefined);
   };
 }
 if(require.main===module){
-  handler(process.env,build(process.env.HOUSE_DIR)).then(serve=>{
+  const port=Number(process.env.PORT||47832);
+  if(!Number.isInteger(port)||port<1||port>65535) throw Error('Invalid PORT');
+  handler(process.env,build(process.env.HOUSE_DIR||undefined)).then(serve=>{
     createServer((req,res)=>serve(req,res).catch(()=>{res.statusCode=500;res.end();}))
-      .listen(47832,'127.0.0.1',()=>console.log('House Explorer ready on loopback port 47832'));
+      .listen(port,'127.0.0.1',()=>console.log('House Explorer ready on loopback port',port));
   });
 }
 module.exports=handler;
